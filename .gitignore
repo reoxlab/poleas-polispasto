@@ -1,0 +1,7 @@
+__pycache__/
+graphify-out/
+*.mp4
+eventos.wav
+render.log
+previa-mosaico.png
+assets/musica.mp3
