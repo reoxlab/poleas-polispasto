@@ -1,4 +1,4 @@
-# SPEC — poleas-polispasto v1.0.0 (Reox Lab)
+# SPEC — poleas-polispasto v1.1.0 (Reox Lab)
 
 - Fecha asignada: sábado 10 jul 2027, 19:00 CST (primer hueco diario real;
   1, 3, 4, 5, 7 y 9 jul ocupados, 2 jul Newton y 6 jul nudo según COLA,
@@ -17,7 +17,7 @@
   con crédito clásico en pie. Sonido de eventos sintetizado (trinquete,
   golpes) bajo la música.
 
-## Física (modelo.py, tests 10/10)
+## Física (modelo.py, tests 12/12 con render)
 
 - Carga 50 kg, peso 490,5 N (g = 9,81 m/s²). Ventaja mecánica ideal =
   tramos que sostienen la carga móvil.
@@ -36,10 +36,14 @@
 
 1. 0–7 s gancho: taller con viga puente, motor de 50 kg subiendo con el
    contrapeso de 5 kg bajando, marcadores fluyendo por la cuerda.
-2. 7–15 s mecanismo: conteo 1–12 de tramos, vectores de tensión, suma.
-3. 15–20 s contraste: cinco mini polipastos a la misma escala.
-4. 20–24 s fragmento breve de código del modelo.
-5. 24–31 s gráficas en vivo: fuerza contra tramos y trabajo constante.
+2. 7–14 s mecanismo: conteo 1–12 de tramos, vectores de tensión, suma.
+3. 14–22 s casos UNO POR UNO a pantalla grande (1,6 s cada uno: 1, 2, 4,
+   6 y 12 tramos), con fichas de progreso, tambor que recoge la cuerda,
+   cuenta 490,5 ÷ n en grande y medidores vivos. Corrección v1.1.0 tras
+   el comentario de Francisco (2026-12-21): en v1.0.0 los cinco casos
+   salían a la vez en miniatura y no se entendía nada.
+4. 22–25 s fragmento breve de código del modelo.
+5. 25–31 s gráficas en vivo: fuerza contra tramos y trabajo constante.
 6. 31–37 s fricción declarada y pregunta de los 100 kg.
 7. 37–42,5 s veredicto con la leyenda POLEAS.
 8. 42,5–45 s tarjeta oficial exacta.

@@ -321,6 +321,22 @@ def suave(x):
     return x * x * (3 - 2 * x)
 
 
+CASOS = (1, 2, 4, 6, 12)
+INICIO_CASOS = 14.0
+DURACION_CASO = 1.6
+
+
+def caso_en_tiempo(t):
+    """Devuelve (índice, tramos, tiempo local) del caso visible en t.
+
+    Los cinco casos se muestran uno por uno entre 14 y 22 s, cada uno
+    durante 1,6 s, para que nunca compitan cinco miniaturas en pantalla.
+    """
+    local = min(max(t - INICIO_CASOS, 0.0), len(CASOS) * DURACION_CASO - 1e-9)
+    indice = min(len(CASOS) - 1, int(local // DURACION_CASO))
+    return indice, CASOS[indice], local - indice * DURACION_CASO
+
+
 def acto_gancho(img, d, t):
     """Acto 1 (0–7 s): ¿5 kg levanta 50 kg? La carga sube de verdad."""
     viga_puente(d)
@@ -334,71 +350,160 @@ def acto_gancho(img, d, t):
 
 
 def acto_mecanismo(img, d, t):
-    """Acto 2 (7–15 s): contar los 12 tramos y ver la tensión repartida."""
+    """Acto 2 (7–14 s): contar los 12 tramos y ver la tensión repartida."""
     viga_puente(d)
     local = t - 7
-    h = 0.62 + 0.38 * suave(local / 7.4)
-    contados = min(12, int(local / 0.52) + 1) if local > 0.4 else 0
-    info = polipasto(d, t, h, n=12, resaltar=contados, vectores=local > 6.4)
+    h = 0.62 + 0.38 * suave(local / 6.4)
+    contados = min(12, int(local / 0.45) + 1) if local > 0.35 else 0
+    info = polipasto(d, t, h, n=12, resaltar=contados, vectores=local > 5.9)
     polvo(d, t)
     cabecera(img, d, "Cada tramo tira hacia arriba", "La tensión es la misma en toda la cuerda ideal")
-    if contados and local <= 6.4:
+    if contados and local <= 5.9:
         x = info["xs"][contados - 1]
         d.ellipse([x - 46, 700, x + 46, 792], fill=VINO, outline=DORADO, width=5)
         texto_c(d, (x, 746), str(contados), 54, CREMA)
     medidores(d, [("TRAMOS", f"{contados} / 12", DORADO),
                   ("TENSIÓN / TRAMO", f"{coma(tension_ideal(50, 12))} N", VERDE),
                   ("SUMA", f"{coma(12 * tension_ideal(50, 12))} N", AZUL)])
-    if local > 6.4:
+    if local > 5.9:
         panel(d, [120, 1396, 960, 1508], radio=24, relleno=(70, 0, 18, 240))
         texto_c(d, (540, 1452), "12 × 40,9 N = 490,5 N = el peso de 50 kg", 42, CREMA)
     pie(d)
 
 
-def mini_polipasto(d, cx, n, h, t, fuerza):
-    """Mini polipasto del contraste: misma escala de carga para 1–12 tramos."""
-    y_fijo, y_movil = 620, 1010 - h * 150
-    ancho = 120
+def caso_grande(d, t, n, h):
+    """Dibuja UN caso a pantalla casi completa: n tramos, carga y tambor.
+
+    h es la altura subida por la carga (0 a 1 m). El tambor de la derecha
+    recoge n·h metros de cuerda y gira en proporción; cada tramo lleva su
+    flecha de tensión hacia arriba. Pensado para leerse a tamaño teléfono:
+    nada de miniaturas simultáneas.
+    """
+    cx = 455
+    ancho = {1: 0, 2: 190, 4: 390, 6: 500, 12: 540}[n]
     xs = [cx - ancho / 2 + i * ancho / (n - 1) for i in range(n)] if n > 1 else [cx]
-    for x in xs:
-        d.line([(x, y_fijo), (x, y_movil)], fill=CUERDA, width=5)
-        frac = (t * 0.7 + x * 0.01) % 1.0
-        y = y_movil - frac * (y_movil - y_fijo)
-        d.ellipse([x - 6, y - 6, x + 6, y + 6], fill=(255, 240, 200))
-    d.rounded_rectangle([cx - 82, y_fijo - 40, cx + 82, y_fijo + 40], radius=18,
-                        fill=(46, 44, 56), outline=DORADO, width=4)
-    d.rounded_rectangle([cx - 82, y_movil - 40, cx + 82, y_movil + 40], radius=18,
-                        fill=(46, 44, 56), outline=AZUL, width=4)
-    polea(d, cx, y_fijo, 30, t * 2)
-    polea(d, cx, y_movil, 30, -t * 2)
-    motor(d, cx, y_movil + 168, 0.37, "50 kg")
-    texto_c(d, (cx, 492), f"{n} tramo" + ("s" if n > 1 else ""), 33, DORADO)
-    texto_c(d, (cx, 1306), f"{coma(fuerza)} N", 42, VERDE if fuerza < 60 else CREMA)
-    # barra de cuerda recogida para subir 1,00 m
-    largo = 26 + n * 13
-    d.rounded_rectangle([cx - 80, 1352, cx + 80, 1396], radius=10, fill=(40, 40, 50))
-    d.rounded_rectangle([cx - 80, 1352, cx - 80 + largo, 1396], radius=10, fill=DORADO)
-    texto_c(d, (cx, 1446), f"{n} m", 38, CREMA, "Bold")
+    y_fijo = 640
+    y_movil = 1035 - h * 145
+    cuerda_m = distancia_cuerda(n, h)
+    angulo = cuerda_m * 2.2
+    # viga puente propia del acto, bajo las fichas de progreso
+    d.rectangle([40, 452, 1040, 482], fill=(150, 96, 40))
+    d.rectangle([40, 482, 1040, 522], fill=(196, 128, 52))
+    d.rectangle([40, 522, 1040, 548], fill=(150, 96, 40))
+    for x in range(80, 1040, 80):
+        d.ellipse([x, 494, x + 16, 510], fill=(110, 70, 30))
+    d.line([(cx, 548), (cx, y_fijo - 58)], fill=(150, 154, 168), width=14)
+    # eslingas y gancho bajo el bloque móvil
+    y_carga = y_movil + 285
+    for sx in (cx - 130, cx + 130):
+        d.line([(cx, y_movil + 80), (sx, y_carga - 105)], fill=CUERDA, width=9)
+    d.arc([cx - 30, y_movil + 48, cx + 30, y_movil + 118], start=300, end=200,
+          fill=DORADO, width=13)
+    # tramos gruesos con marcadores fluyendo y flecha de tensión por tramo
+    for i, x in enumerate(xs):
+        d.line([(x, y_fijo), (x, y_movil)], fill=CUERDA, width=11)
+        for k in range(4):
+            frac = (t * 0.55 + k / 4 + i * 0.07) % 1.0
+            y = y_movil - frac * (y_movil - y_fijo)
+            d.ellipse([x - 8, y - 8, x + 8, y + 8], fill=(255, 240, 200))
+        flecha(d, x, (y_fijo + y_movil) / 2 + 48, (y_fijo + y_movil) / 2 - 48,
+               DORADO, 8)
+    # cuerda de salida: del bloque fijo a la polea de desvío y al tambor
+    x_sal = 930
+    d.line([(xs[-1], y_fijo - 55), (x_sal, y_fijo - 55)], fill=CUERDA, width=9)
+    for k in range(5):
+        frac = (t * 0.8 + k / 5) % 1.0
+        x = xs[-1] + frac * (x_sal - xs[-1])
+        d.ellipse([x - 8, y_fijo - 63, x + 8, y_fijo - 47], fill=(255, 240, 200))
+    polea(d, x_sal, y_fijo - 55, 42, -angulo)
+    d.line([(x_sal, y_fijo - 55), (x_sal, 940)], fill=CUERDA, width=9)
+    for k in range(4):
+        frac = (t * 0.8 + k / 4) % 1.0
+        y = y_fijo - 55 + frac * (940 - (y_fijo - 55))
+        d.ellipse([x_sal - 8, y - 8, x_sal + 8, y + 8], fill=(255, 240, 200))
+    # tambor que recoge la cuerda: gira según los metros recogidos
+    d.line([(x_sal - 58, 1095), (x_sal, 1018)], fill=(120, 116, 132), width=14)
+    d.line([(x_sal + 58, 1095), (x_sal, 1018)], fill=(120, 116, 132), width=14)
+    d.ellipse([x_sal - 80, 938, x_sal + 80, 1098], fill=(58, 58, 70),
+              outline=DORADO, width=6)
+    d.ellipse([x_sal - 58, 960, x_sal + 58, 1076], outline=(150, 154, 168), width=6)
+    for k in range(4):
+        a = cuerda_m * 1.5 + k * math.pi / 2
+        d.line([(x_sal, 1018), (x_sal + 54 * math.cos(a), 1018 + 54 * math.sin(a))],
+               fill=(200, 204, 216), width=9)
+    d.ellipse([x_sal - 13, 1005, x_sal + 13, 1031], fill=DORADO)
+    texto_c(d, (x_sal, 1148), "tambor", 32, GRIS, "Bold")
+    texto_c(d, (x_sal, 1196), "recoge cuerda", 32, GRIS, "Bold")
+    # bloques con una polea visible por tramo
+    radio = 46 if n <= 2 else 44 if n <= 6 else 22
+    for (y_b, fijo) in [(y_fijo, True), (y_movil, False)]:
+        d.rounded_rectangle([xs[0] - 58, y_b - 58, xs[-1] + 58, y_b + 58], radius=26,
+                            fill=(46, 44, 56, 242), outline=DORADO if fijo else AZUL,
+                            width=5)
+        for x in xs:
+            polea(d, x, y_b, radio, angulo if fijo else -angulo)
+    texto_c(d, (92, y_fijo), "FIJO", 30, DORADO, "Bold")
+    texto_c(d, (92, y_movil), "MÓVIL", 30, AZUL, "Bold")
+    # carga grande y regla de altura (145 px = 1,00 m)
+    d.ellipse([cx - 210, 1440, cx + 210, 1492], fill=(0, 0, 0, 110))
+    motor(d, cx, y_carga, 0.80, "50 kg")
+    x_regla = 150
+    d.line([(x_regla, 1320), (x_regla, 1175)], fill=(120, 124, 140), width=5)
+    for frac_r in (0.0, 0.5, 1.0):
+        y_r = 1320 - frac_r * 145
+        d.line([(x_regla - 18, y_r), (x_regla + 18, y_r)], fill=(120, 124, 140), width=5)
+    if h > 0.02:
+        flecha(d, x_regla, 1320, 1320 - h * 145, VERDE, 8)
+    texto_c(d, (x_regla, 1372), f"{coma(h, 2)} m", 38, VERDE)
+    texto_c(d, (x_regla, 1420), "sube", 30, GRIS, "Bold")
+    return cuerda_m
 
 
 def acto_contraste(img, d, t):
-    """Acto 3 (15–20 s): contraste 1, 2, 4, 6 y 12 tramos a la misma escala."""
-    local = t - 15
-    h = suave(local / 4.2)
-    d.rectangle([40, 448, 1040, 478], fill=(150, 96, 40))
-    for i, fila in enumerate(tabla_contraste()):
-        mini_polipasto(d, 140 + i * 200, fila["n"], h, t, fila["fuerza_n"])
+    """Acto 3 (14–22 s): los cinco casos UNO POR UNO, a pantalla grande.
+
+    Cada caso (1, 2, 4, 6 y 12 tramos) dura 1,6 s: la carga sube 1,00 m,
+    el tambor recoge n metros y la cuenta 490,5 ÷ n se lee en grande.
+    Las fichas superiores marcan en qué caso vamos; nunca se ven los
+    cinco sistemas a la vez.
+    """
+    indice, n, local = caso_en_tiempo(t)
+    h = suave((local - 0.18) / 1.05)
+    fuerza = tension_ideal(50, n)
+    frases = {1: "Una sola cuerda carga con todo el peso",
+              2: "Dos tramos se reparten el peso",
+              4: "Cuatro tramos: cada uno tira la cuarta parte",
+              6: "Seis tramos: menos fuerza, más cuerda",
+              12: "Doce tramos: cada uno tira poquito"}
+    cuerda_m = caso_grande(d, t, n, h)
     polvo(d, t, 30)
-    cabecera(img, d, "Menos fuerza, más cuerda", "La misma carga sube 1,00 m en los cinco casos")
-    medidores(d, [("TRABAJO EN TODOS", f"{coma(trabajo_ideal(50, 1.0))} J", DORADO),
-                  ("ENERGÍA GRATIS", "0 J", ROJO)], y=1560)
+    cabecera(img, d, f"Caso {indice + 1} de 5 · {n} tramo" + ("s" if n > 1 else ""),
+             frases[n])
+    # fichas de progreso: caso actual en vino, hechos en verde, futuros tenues
+    for i, n_i in enumerate(CASOS):
+        x0 = 40 + i * 204
+        if i == indice:
+            relleno, borde, color = (90, 0, 24, 245), DORADO, CREMA
+        elif i < indice:
+            relleno, borde, color = (22, 52, 38, 235), VERDE, VERDE
+        else:
+            relleno, borde, color = (24, 24, 32, 220), (90, 92, 104), GRIS
+        d.rounded_rectangle([x0, 330, x0 + 188, 398], radius=20, fill=relleno,
+                            outline=borde, width=4)
+        texto_c(d, (x0 + 94, 364), f"{n_i} tramo" + ("s" if n_i > 1 else ""), 32, color)
+    # la cuenta, en grande y en palabras
+    panel(d, [64, 1452, 1016, 1572], radio=26, relleno=(70, 0, 18, 245))
+    texto_c(d, (540, 1512), f"490,5 N ÷ {n} = {coma(fuerza)} N por tramo", 44, CREMA)
+    medidores(d, [("TIRAS CON", f"{coma(fuerza)} N", VERDE if fuerza < 60 else DORADO),
+                  ("RECOGES", f"{coma(cuerda_m)} m", DORADO),
+                  ("LA CARGA SUBE", f"{coma(h, 2)} m", AZUL)], y=1608)
     pie(d)
 
 
 def acto_codigo(img, d, t):
-    """Acto 4 (20–24 s): fragmento breve del modelo, con la escena viva arriba."""
+    """Acto 4 (22–25 s): fragmento breve del modelo, con la escena viva arriba."""
     viga_puente(d)
-    h = 0.55 + 0.45 * suave((t - 20) / 3.6)
+    h = 0.55 + 0.45 * suave((t - 22) / 2.6)
     polipasto(d, t, h, n=12, vectores=True)
     polvo(d, t)
     cabecera(img, d, "El modelo, en 4 líneas", "Ventaja mecánica = tramos que sostienen la carga")
@@ -413,8 +518,8 @@ def acto_codigo(img, d, t):
 
 
 def acto_graficas(img, d, t):
-    """Acto 5 (24–31 s): fuerza contra tramos y trabajo constante, en vivo."""
-    local = t - 24
+    """Acto 5 (25–31 s): fuerza contra tramos y trabajo constante, en vivo."""
+    local = t - 25
     viga_puente(d)
     polipasto(d, t, 0.85 + 0.15 * suave(local / 6), n=12)
     polvo(d, t, 30)
@@ -496,11 +601,11 @@ def fotograma(t):
     img, d = fondo(t)
     if t < 7:
         acto_gancho(img, d, t)
-    elif t < 15:
+    elif t < 14:
         acto_mecanismo(img, d, t)
-    elif t < 20:
+    elif t < 22:
         acto_contraste(img, d, t)
-    elif t < 24:
+    elif t < 25:
         acto_codigo(img, d, t)
     elif t < 31:
         acto_graficas(img, d, t)
@@ -509,7 +614,7 @@ def fotograma(t):
     else:
         acto_veredicto(img, d, t)
     # fundidos cortos entre actos
-    for corte in (7, 15, 20, 24, 31, 37, 42.5):
+    for corte in (7, 14, 22, 25, 31, 37, 42.5):
         if abs(t - corte) < 0.14:
             img = Image.blend(img, Image.new("RGB", (W, H), CARBON), 0.55 * (1 - abs(t - corte) / 0.14))
     return img
@@ -528,7 +633,9 @@ def audio_eventos():
         i = int(tc * sr)
         seg = rng.standard_normal(900) * np.exp(-np.arange(900) / 160) * 0.05
         y[i:i + 900] += seg
-    for tc, f, amp in [(6.6, 82, 0.35), (14.6, 98, 0.3), (36.6, 73, 0.4), (42.3, 660, 0.12)]:
+    for tc, f, amp in [(6.6, 82, 0.35), (13.6, 98, 0.3), (14.0, 110, 0.22),
+                       (15.6, 110, 0.22), (17.2, 110, 0.22), (18.8, 110, 0.22),
+                       (20.4, 110, 0.22), (36.6, 73, 0.4), (42.3, 660, 0.12)]:
         i = int(tc * sr)
         n = int(sr * 0.7)
         tt = np.arange(n) / sr
@@ -538,7 +645,7 @@ def audio_eventos():
 
 def main():
     """Renderiza el vídeo completo con música y eventos, normalizado a −14 LUFS."""
-    salida = BASE / "poleas-polispasto-9x16-v100.mp4"
+    salida = BASE / "poleas-polispasto-9x16-v110.mp4"
     wav = BASE / "eventos.wav"
     import wave
 
@@ -567,7 +674,7 @@ def main():
     print(err[-2000:])
     # portada y mosaico de verificación
     fotograma(3.2).save(BASE / "poleas-polispasto-portada.png")
-    tiempos = [1.5, 5.5, 10.5, 14.2, 17.5, 22, 27.5, 33, 35.8, 40, 43.8]
+    tiempos = [1.5, 5.5, 10.5, 15.1, 16.7, 19.9, 21.5, 23.5, 28, 33, 40, 43.8]
     mos = Image.new("RGB", (360 * 4, 640 * 3), CARBON)
     for i, tc in enumerate(tiempos):
         mos.paste(fotograma(tc).resize((360, 640)), ((i % 4) * 360, (i // 4) * 640))

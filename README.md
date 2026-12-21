@@ -22,8 +22,9 @@ energía gratis.
   fricción simplificada y tramos mínimos).
 - `render.py` — render del vídeo vertical 1080×1920 a 30 fps (45 s) con
   PIL y ffmpeg: escena de taller, polipasto animado, vectores de tensión,
+  los cinco casos (1, 2, 4, 6 y 12 tramos) uno por uno a pantalla grande,
   medidores y gráficas ligados al modelo.
-- `tests/test_modelo.py` — tests de las cifras mostradas en pantalla.
+- `tests/` — tests de las cifras mostradas y de los casos secuenciales.
 
 ## Uso
 
